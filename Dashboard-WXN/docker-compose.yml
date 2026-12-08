@@ -56,5 +56,18 @@ services:
     ports:
       - "8080:8080"
 
+  webhook-proxy:
+    image: nginx:stable-alpine
+    profiles: [webhook-test]
+    volumes:
+      - ./webhook-test.nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+  webhook-tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [webhook-test]
+    depends_on:
+      - webhook-proxy
+    command: tunnel --no-autoupdate --url http://webhook-proxy:8081
+
 volumes:
   postgres-data:
