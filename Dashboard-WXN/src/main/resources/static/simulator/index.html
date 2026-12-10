@@ -3,15 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#071426">
+    <meta name="theme-color" content="#07111e">
     <meta name="description" content="Simulador de conversa do chatbot da WXN">
     <title>WXN | Simulador de conversa</title>
+    <script src="/ui/theme.js"></script>
+    <link rel="stylesheet" href="/ui/styles.css">
     <link rel="stylesheet" href="/simulator/styles.css">
 </head>
 <body>
 <div class="app-shell">
-    <aside class="sidebar" aria-label="Navegação principal">
-        <a class="brand" href="/dashboard" aria-label="WXN - Central de atendimento">
+    <aside class="sidebar">
+        <a class="brand" href="/dashboard" aria-label="WXN · Central de atendimento">
             <span class="brand-mark" aria-hidden="true">W</span>
             <span>
                 <strong>WXN</strong>
@@ -19,11 +21,15 @@
             </span>
         </a>
 
-        <p class="nav-label">Menu</p>
-        <nav>
+
+        <nav aria-label="Navegação principal">
             <a class="nav-item" href="/dashboard">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
                 Visão geral
+            </a>
+            <a class="nav-item" href="/dashboard#triages">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+                Conversas
             </a>
             <a class="nav-item active" href="/simulator" aria-current="page">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>
@@ -35,7 +41,6 @@
             <span class="status-dot" aria-hidden="true"></span>
             <span>
                 <strong>Ambiente de simulação</strong>
-                <small>Conectado à API local</small>
             </span>
         </div>
     </aside>
@@ -43,10 +48,14 @@
     <main>
         <header class="topbar">
             <div>
-                <p class="eyebrow">Experiência do cliente</p>
                 <h1>Simulador de conversa</h1>
+                <p>Teste as respostas do assistente e o encaminhamento para a equipe.</p>
             </div>
             <div class="topbar-actions">
+                <button class="icon-button theme-toggle" type="button" aria-label="Ativar tema escuro" title="Alternar tema">
+                    <svg class="icon moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
+                    <svg class="icon sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                </button>
                 <a id="whatsapp-button" class="button button-whatsapp" href="#"
                    target="_blank" rel="noopener noreferrer" hidden>
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg>
@@ -65,7 +74,7 @@
                     <div class="bot-avatar" aria-hidden="true">WX</div>
                     <div>
                         <h2 id="chat-title">Assistente WXN</h2>
-                        <p><span class="online-dot" aria-hidden="true"></span> Disponível para atender</p>
+                        <p><span class="online-dot" aria-hidden="true"></span> Canal de simulação</p>
                     </div>
                     <span id="conversation-id" class="conversation-id">Nova conversa</span>
                 </header>
@@ -73,8 +82,8 @@
                 <div id="message-list" class="message-list" role="log" aria-live="polite" aria-relevant="additions">
                     <div id="empty-state" class="empty-state">
                         <span class="empty-mark" aria-hidden="true">W</span>
-                        <h2>Converse com o chatbot</h2>
-                        <p>Envie uma mensagem para iniciar a triagem como se você fosse um cliente da WXN.</p>
+                        <h2>Inicie uma conversa</h2>
+                        <p>Digite uma mensagem ou escolha um cenário de teste.</p>
                     </div>
                 </div>
 
@@ -98,7 +107,6 @@
                 <section class="context-card session-card">
                     <div class="card-heading">
                         <div>
-                            <p class="eyebrow">Sessão atual</p>
                             <h2>Cliente simulado</h2>
                         </div>
                         <span id="status-badge" class="status-badge status-new">Novo</span>
@@ -124,8 +132,7 @@
                 <section class="context-card">
                     <div class="card-heading compact">
                         <div>
-                            <p class="eyebrow">Cenários rápidos</p>
-                            <h2>Teste o atendimento</h2>
+                            <h2>Cenários de teste</h2>
                         </div>
                     </div>
                     <div class="scenario-list">

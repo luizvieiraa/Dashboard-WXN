@@ -5,9 +5,11 @@ const API = {
 };
 
 const state = {
-    triages: [],
+    triages: null,
+    filters: new URLSearchParams(),
     selectedTriage: null,
-    action: null
+    action: null,
+    dashboardRequest: 0
 };
 
 /* Link montado pelo backend a partir do telefone normalizado (somente dígitos). */
@@ -24,7 +26,14 @@ const elements = {
     feedback: document.querySelector("#feedback"),
     resultCount: document.querySelector("#result-count"),
     lastUpdated: document.querySelector("#last-updated"),
-    queueAlert: document.querySelector("#queue-alert"),
+    connection: document.querySelector("#connection"),
+    connectionLabel: document.querySelector("#connection-label"),
+    queueLabel: document.querySelector("#queue-label"),
+    openQueue: document.querySelector("#open-queue"),
+    statusBar: document.querySelector("#status-bar"),
+    statusLegend: document.querySelector("#status-legend"),
+    search: document.querySelector("#conversation-search"),
+    quickFilters: document.querySelectorAll(".quick-filters button"),
     dialog: document.querySelector("#action-dialog"),
     dialogForm: document.querySelector("#action-form"),
     dialogTitle: document.querySelector("#dialog-title"),
@@ -61,6 +70,15 @@ const labels = {
     }
 };
 
+const stages = [
+    ["botActive", "BOT_ACTIVE"],
+    ["collectingInformation", "COLLECTING_INFORMATION"],
+    ["qualified", "QUALIFIED"],
+    ["waitingHuman", "WAITING_HUMAN"],
+    ["humanActive", "HUMAN_ACTIVE"],
+    ["closed", "CLOSED"]
+];
+
 async function request(url, options = {}) {
     const response = await fetch(url, {
         headers: {"Content-Type": "application/json", ...(options.headers || {})},
@@ -74,24 +92,28 @@ async function request(url, options = {}) {
 }
 
 async function loadDashboard() {
+    const requestId = ++state.dashboardRequest;
     setLoading(true);
     try {
-        const params = new URLSearchParams(new FormData(elements.filters));
-        for (const [key, value] of [...params.entries()]) {
-            if (!value) params.delete(key);
-        }
         const [summary, triages] = await Promise.all([
             request(API.summary),
-            request(`${API.triages}?${params}`)
+            request(`${API.triages}?${state.filters}`)
         ]);
+        if (requestId !== state.dashboardRequest) return;
         state.triages = triages;
         renderSummary(summary);
-        renderTriages(triages);
+        elements.connection.dataset.state = "connected";
+        renderTriages();
+        elements.connectionLabel.textContent = "API conectada";
         elements.lastUpdated.textContent = `Atualizado às ${formatTime(summary.generatedAt)}`;
     } catch (error) {
+        if (requestId !== state.dashboardRequest) return;
+        elements.connection.dataset.state = "error";
+        elements.connectionLabel.textContent = "Falha na atualização";
+        if (!state.triages) elements.lastUpdated.textContent = "Aguardando atualização";
         showFeedback(error.message, true);
     } finally {
-        setLoading(false);
+        if (requestId === state.dashboardRequest) setLoading(false);
     }
 }
 
@@ -113,16 +135,56 @@ function renderSummary(summary) {
     });
 
     const waiting = summary.waitingHuman || 0;
-    elements.queueAlert.hidden = waiting === 0;
-    elements.queueAlert.textContent = waiting === 1
-        ? "1 conversa precisa de atendimento"
-        : `${waiting} conversas precisam de atendimento`;
+    elements.queueLabel.textContent = waiting === 1
+        ? "Conversa aguardando atendimento"
+        : "Conversas aguardando atendimento";
+    renderDistribution(summary);
 }
 
-function renderTriages(triages) {
+function renderDistribution(summary) {
+    const segments = [];
+    const legend = [];
+    for (const [metric, status] of stages) {
+        const value = summary[metric] ?? 0;
+        const stageClass = `stage-${status.toLowerCase().replaceAll("_", "-")}`;
+        const item = document.createElement("li");
+        item.className = stageClass;
+        item.append(text(labels.status[status]), strong(formatNumber(value)));
+        legend.push(item);
+
+        if (value > 0) {
+            const segment = document.createElement("span");
+            segment.className = stageClass;
+            segment.style.flexGrow = value;
+            segments.push(segment);
+        }
+    }
+    elements.statusBar.replaceChildren(...segments);
+    elements.statusLegend.replaceChildren(...legend);
+}
+
+function normalizeSearch(value) {
+    return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function renderTriages() {
+    if (!state.triages) return;
+    const query = normalizeSearch(elements.search.value.trim());
+    const phoneQuery = /^[+\d()\s.-]+$/.test(query) ? query.replace(/\D/g, "") : "";
+    const triages = state.triages.filter(triage => {
+        if (!query) return true;
+        const searchable = [triage.customerName, triage.companyName, triage.subject, triage.customerNeed];
+        return searchable.some(value => value && normalizeSearch(value).includes(query))
+            || Boolean(phoneQuery && triage.customerPhone?.replace(/\D/g, "").includes(phoneQuery));
+    });
+
     elements.rows.replaceChildren(...triages.map(createTriageRow));
-    elements.resultCount.textContent = `${triages.length} ${triages.length === 1 ? "resultado" : "resultados"}`;
-    showFeedback(triages.length ? "" : "Nenhuma triagem encontrada para os filtros selecionados.");
+    elements.resultCount.textContent = `${formatNumber(triages.length)} ${triages.length === 1 ? "conversa" : "conversas"}`;
+    if (elements.connection.dataset.state !== "error") {
+        showFeedback(triages.length ? "" : (
+            query || state.filters.size ? "Nenhuma conversa corresponde aos filtros." : "Nenhuma conversa registrada."
+        ));
+    }
 }
 
 function createTriageRow(triage) {
@@ -130,8 +192,8 @@ function createTriageRow(triage) {
     row.append(
         cell("Cliente", customerContent(triage), "customer-cell"),
         cell("Assunto", subjectContent(triage), "subject-cell"),
-        cell("Categoria", badge(labels.category[triage.category] || triage.category, `badge-${triage.category.toLowerCase()}`)),
-        cell("Prioridade", text(labels.priority[triage.priority] || triage.priority), `priority-${triage.priority.toLowerCase()}`),
+        cell("Categoria", triage.category ? badge(labels.category[triage.category] || triage.category, `badge-${triage.category.toLowerCase()}`) : text("Sem triagem")),
+        cell("Prioridade", text(labels.priority[triage.priority] || triage.priority || "—"), triage.priority ? `priority-${triage.priority.toLowerCase()}` : ""),
         cell("Status", statusContent(triage.conversationStatus)),
         cell("Ação", actionContent(triage), "actions")
     );
@@ -186,7 +248,7 @@ function badge(content, className) {
 
 function statusContent(status) {
     const element = text(labels.status[status] || status);
-    element.className = `status status-${status.toLowerCase().replaceAll("_", "-")}`;
+    element.className = `status stage-${status.toLowerCase().replaceAll("_", "-")}`;
     return element;
 }
 
@@ -222,7 +284,7 @@ function conversationButton(triage) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button button-whatsapp";
-    button.textContent = "Ir para a conversa";
+    button.textContent = "WhatsApp";
     button.addEventListener("click", () => goToConversation(triage));
     return button;
 }
@@ -365,8 +427,7 @@ async function submitAction(event) {
         });
         elements.dialog.close();
         if (opensWhatsApp && !openPreparedWhatsAppTab(whatsappTab, triage.customerWhatsAppUrl)) {
-            showToast("Atendimento assumido. O navegador bloqueou a nova aba: "
-                + "clique em “Ir para a conversa” para abrir o WhatsApp.");
+            showToast("Atendimento assumido. Se a aba foi bloqueada, use o botão WhatsApp da conversa.");
         } else {
             showToast(current.success);
         }
@@ -409,7 +470,9 @@ function small(content) {
 function setLoading(loading) {
     elements.refreshButton.disabled = loading;
     elements.refreshButton.setAttribute("aria-busy", String(loading));
-    if (loading && state.triages.length === 0) showFeedback("Carregando triagens...");
+    if (loading && !state.triages && elements.connection.dataset.state !== "error") {
+        showFeedback("Carregando conversas...");
+    }
 }
 
 function showFeedback(message, error = false) {
@@ -445,14 +508,55 @@ function formatDate(value) {
     }).format(new Date(value));
 }
 
+function applyFilters() {
+    state.filters = new URLSearchParams(
+        [...new FormData(elements.filters)].filter(([, value]) => value)
+    );
+    const status = state.filters.get("status") || "";
+    elements.quickFilters.forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.status === status));
+    });
+    loadDashboard();
+}
+
+function resetFilters() {
+    elements.filters.reset();
+    elements.search.value = "";
+}
+
+function syncNavigation() {
+    const section = location.hash === "#triages" ? "#triages" : "#overview";
+    document.querySelectorAll('.nav-item[href^="#"]').forEach(link => {
+        const active = link.hash === section;
+        link.classList.toggle("active", active);
+        if (active) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+    });
+}
+
 elements.filters.addEventListener("submit", event => {
     event.preventDefault();
-    loadDashboard();
+    applyFilters();
 });
 elements.clearFilters.addEventListener("click", () => {
-    elements.filters.reset();
-    loadDashboard();
+    resetFilters();
+    applyFilters();
 });
+elements.quickFilters.forEach(button => {
+    button.addEventListener("click", () => {
+        elements.filters.elements.status.value = button.dataset.status;
+        applyFilters();
+    });
+});
+elements.openQueue.addEventListener("click", () => {
+    resetFilters();
+    elements.filters.elements.status.value = "WAITING_HUMAN";
+    applyFilters();
+});
+elements.search.addEventListener("input", renderTriages);
+window.addEventListener("hashchange", syncNavigation);
+syncNavigation();
+
 elements.refreshButton.addEventListener("click", loadDashboard);
 elements.dialogForm.addEventListener("submit", submitAction);
 elements.dialogClose.addEventListener("click", () => elements.dialog.close());
@@ -460,3 +564,7 @@ elements.dialogCancel.addEventListener("click", () => elements.dialog.close());
 
 loadDashboard();
 loadWhatsAppContact();
+window.setInterval(() => {
+    if (!document.hidden && !elements.dialog.open && !elements.rows.contains(document.activeElement)
+        && !elements.refreshButton.disabled) loadDashboard();
+}, 15000);

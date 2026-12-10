@@ -122,6 +122,10 @@ class AssistantAndHandoffIntegrationTest {
         assertThat(conversation.getStatus()).isEqualTo(ConversationStatus.BOT_ACTIVE);
         assertThat(conversation.getContext()).isEqualTo("AI_RESPONSE");
         assertThat(triageRepository.findByConversationId(conversation.getId())).isEmpty();
+        mockMvc.perform(get("/api/v1/dashboard/triages").param("status", "BOT_ACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.conversationId == " + conversation.getId() + ")].customerPhone")
+                        .value(org.hamcrest.Matchers.contains(phone)));
         verify(whatsAppClient).sendMessage(phone, "A WXN vende chatbots de IA para atendimento.");
 
         sendText(phone, "Nao quero informar meu nome");

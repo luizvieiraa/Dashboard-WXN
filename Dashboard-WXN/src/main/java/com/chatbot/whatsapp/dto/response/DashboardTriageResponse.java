@@ -1,5 +1,7 @@
 package com.chatbot.whatsapp.dto.response;
 
+import com.chatbot.whatsapp.entity.Conversation;
+import com.chatbot.whatsapp.entity.Customer;
 import com.chatbot.whatsapp.entity.Triage;
 import com.chatbot.whatsapp.entity.enums.ConversationStatus;
 import com.chatbot.whatsapp.entity.enums.TriageCategory;
@@ -30,25 +32,23 @@ public record DashboardTriageResponse(
                 example = "https://wa.me/5511999999999")
         String customerWhatsAppUrl
 ) {
-    public static DashboardTriageResponse fromEntity(Triage triage) {
-        var conversation = triage.getConversation();
-        var customer = conversation.getCustomer();
-        return new DashboardTriageResponse(
-                triage.getId(),
+    public DashboardTriageResponse(Conversation conversation, Customer customer, Triage triage) {
+        this(
+                triage == null ? null : triage.getId(),
                 conversation.getId(),
                 customer.getName(),
                 customer.getPhoneNumber(),
                 customer.getCompanyName(),
-                triage.getCategory(),
-                triage.getPriority(),
-                triage.getSubject(),
-                triage.getCustomerNeed(),
-                triage.getSummary(),
-                triage.isRequiresHuman(),
+                triage == null ? null : triage.getCategory(),
+                triage == null ? null : triage.getPriority(),
+                triage == null ? null : triage.getSubject(),
+                triage == null ? null : triage.getCustomerNeed(),
+                triage == null ? null : triage.getSummary(),
+                triage == null ? conversation.getStatus() == ConversationStatus.WAITING_HUMAN || conversation.getStatus() == ConversationStatus.HUMAN_ACTIVE : triage.isRequiresHuman(),
                 conversation.getStatus(),
                 conversation.getAssignedTo(),
                 conversation.getLastInteractionAt(),
-                triage.getUpdatedAt(),
+                triage == null ? conversation.getLastInteractionAt() : triage.getUpdatedAt(),
                 PhoneNumbers.whatsAppLink(customer.getPhoneNumber()).orElse(null)
         );
     }

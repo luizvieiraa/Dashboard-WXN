@@ -1,5 +1,6 @@
 package com.chatbot.whatsapp.repository;
 
+import com.chatbot.whatsapp.dto.response.DashboardTriageResponse;
 import com.chatbot.whatsapp.entity.Conversation;
 import com.chatbot.whatsapp.entity.Customer;
 import com.chatbot.whatsapp.entity.enums.ConversationStatus;
@@ -13,6 +14,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
+
+    @Query("""
+            select new com.chatbot.whatsapp.dto.response.DashboardTriageResponse(c, customer, t)
+            from Conversation c join c.customer customer
+            left join Triage t on t.conversation = c
+            """)
+    List<DashboardTriageResponse> findDashboardConversations();
 
     long countByStatus(ConversationStatus status);
 

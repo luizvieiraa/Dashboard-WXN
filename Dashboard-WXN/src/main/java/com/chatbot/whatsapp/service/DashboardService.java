@@ -2,7 +2,7 @@ package com.chatbot.whatsapp.service;
 
 import com.chatbot.whatsapp.dto.response.DashboardSummaryResponse;
 import com.chatbot.whatsapp.dto.response.DashboardTriageResponse;
-import com.chatbot.whatsapp.entity.Triage;
+import com.chatbot.whatsapp.entity.enums.TriagePriority;
 import com.chatbot.whatsapp.entity.enums.ConversationStatus;
 import com.chatbot.whatsapp.entity.enums.TriageCategory;
 import com.chatbot.whatsapp.repository.ConversationRepository;
@@ -57,24 +57,15 @@ public class DashboardService {
             TriageCategory category,
             ConversationStatus status,
             Boolean requiresHuman) {
-        return triageRepository.findAllByOrderByUpdatedAtDesc().stream()
-                .filter(triage -> category == null || triage.getCategory() == category)
-                .filter(triage -> status == null || triage.getConversation().getStatus() == status)
-                .filter(triage -> requiresHuman == null || triage.isRequiresHuman() == requiresHuman)
+        return conversationRepository.findDashboardConversations().stream()
+                .filter(triage -> category == null || triage.category() == category)
+                .filter(triage -> status == null || triage.conversationStatus() == status)
+                .filter(triage -> requiresHuman == null || triage.requiresHuman() == requiresHuman)
                 .sorted(Comparator
-                        .comparingInt((Triage triage) -> priorityWeight(triage)).reversed()
-                        .thenComparing(triage -> triage.getConversation().getLastInteractionAt(),
-                                Comparator.reverseOrder()))
-                .map(DashboardTriageResponse::fromEntity)
+                        .comparing((DashboardTriageResponse row) ->
+                                row.priority() == null ? TriagePriority.MEDIUM : row.priority()).reversed()
+                        .thenComparing(DashboardTriageResponse::lastInteractionAt, Comparator.reverseOrder())
+                        .thenComparing(DashboardTriageResponse::conversationId, Comparator.reverseOrder()))
                 .toList();
-    }
-
-    private int priorityWeight(Triage triage) {
-        return switch (triage.getPriority()) {
-            case LOW -> 0;
-            case MEDIUM -> 1;
-            case HIGH -> 2;
-            case URGENT -> 3;
-        };
     }
 }

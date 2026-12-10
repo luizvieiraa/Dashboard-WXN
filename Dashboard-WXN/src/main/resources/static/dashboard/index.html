@@ -3,15 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#071426">
+    <meta name="theme-color" content="#07111e">
     <meta name="description" content="Central operacional de triagens e atendimentos da WXN">
     <title>WXN | Central de atendimento</title>
+    <script src="/ui/theme.js"></script>
+    <link rel="stylesheet" href="/ui/styles.css">
     <link rel="stylesheet" href="/dashboard/styles.css">
 </head>
 <body>
 <div class="app-shell">
-    <aside class="sidebar" aria-label="Navegação principal">
-        <a class="brand" href="/dashboard" aria-label="WXN - Central de atendimento">
+    <aside class="sidebar">
+        <a class="brand" href="/dashboard" aria-label="WXN · Central de atendimento">
             <span class="brand-mark" aria-hidden="true">W</span>
             <span>
                 <strong>WXN</strong>
@@ -19,15 +21,15 @@
             </span>
         </a>
 
-        <p class="nav-label">Menu</p>
-        <nav>
-            <a class="nav-item active" href="#overview" aria-current="page">
+
+        <nav aria-label="Navegação principal">
+            <a class="nav-item active" href="#overview" aria-current="location">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
                 Visão geral
             </a>
             <a class="nav-item" href="#triages">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
-                Triagens
+                Conversas
             </a>
             <a class="nav-item" href="/simulator">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>
@@ -35,11 +37,11 @@
             </a>
         </nav>
 
-        <div class="sidebar-status">
+        <div class="sidebar-status" id="connection" data-state="loading">
             <span class="status-dot" aria-hidden="true"></span>
             <span>
-                <strong>Sistema conectado</strong>
-                <small>Dados atualizados pela API</small>
+                <strong id="connection-label">Conectando à API</strong>
+                <small id="last-updated">Aguardando atualização</small>
             </span>
         </div>
     </aside>
@@ -47,14 +49,14 @@
     <main>
         <header class="topbar">
             <div>
-                <p class="eyebrow">Operação em tempo real</p>
-                <h1>Central de atendimento</h1>
+                <h1>Visão geral</h1>
+                <p>Acompanhe conversas e atendimentos pelo WhatsApp.</p>
             </div>
             <div class="topbar-actions">
-                <span class="last-updated">
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
-                    <span id="last-updated">Carregando dados...</span>
-                </span>
+                <button class="icon-button theme-toggle" type="button" aria-label="Ativar tema escuro" title="Alternar tema">
+                    <svg class="icon moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
+                    <svg class="icon sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                </button>
                 <a id="whatsapp-button" class="button button-whatsapp" href="#"
                    target="_blank" rel="noopener noreferrer" hidden>
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg>
@@ -67,80 +69,70 @@
             </div>
         </header>
 
-        <section id="overview" class="section" aria-labelledby="overview-title">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">Resumo</p>
-                    <h2 id="overview-title">Visão geral</h2>
-                </div>
-                <span id="queue-alert" class="queue-alert" hidden></span>
+        <section id="overview" class="overview" aria-label="Indicadores de atendimento">
+            <div class="overview-grid">
+                <article class="queue-card">
+                    <div class="queue-kicker"><span aria-hidden="true"></span> Fila de atendimento</div>
+                    <div class="queue-number" data-metric="waitingHuman">—</div>
+                    <p id="queue-label">Conversas aguardando atendimento</p>
+                    <a href="#triages" id="open-queue" class="queue-link">Ver fila
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                    </a>
+                </article>
+                <article class="panel breakdown" aria-labelledby="breakdown-title">
+                    <div class="breakdown-heading">
+                        <h2 id="breakdown-title">Distribuição das conversas</h2>
+                        <span class="breakdown-total"><strong data-metric="totalConversations">—</strong> no total</span>
+                    </div>
+                    <div id="status-bar" class="status-bar" aria-hidden="true"></div>
+                    <ul id="status-legend" class="status-legend"></ul>
+                </article>
             </div>
 
-            <div id="metrics" class="metrics" aria-live="polite">
-                <article class="metric-card metric-total">
-                    <div class="metric-header">
-                        <span class="metric-label">Clientes</span>
-                        <span class="metric-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24"><circle cx="9.5" cy="7.5" r="3.5"/><path d="M3 20v-1.5a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4V20"/><path d="M16 4.2a3.5 3.5 0 0 1 0 6.6M21 20v-1.5a4 4 0 0 0-3-3.9"/></svg>
-                        </span>
-                    </div>
+            <div class="metrics">
+                <article class="metric-card">
+                    <div class="metric-header"><span class="metric-icon metric-violet" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="9.5" cy="7.5" r="3.5"/><path d="M3 20v-1.5a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4V20M16 4.2a3.5 3.5 0 0 1 0 6.6M21 20v-1.5a4 4 0 0 0-3-3.9"/></svg></span> Clientes</div>
                     <strong class="metric-value" data-metric="totalCustomers">—</strong>
-                    <small class="metric-caption">contatos cadastrados</small>
+                    <small>Contatos cadastrados</small>
                 </article>
-                <article class="metric-card metric-qualified">
-                    <div class="metric-header">
-                        <span class="metric-label">Qualificados</span>
-                        <span class="metric-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
-                        </span>
-                    </div>
-                    <strong class="metric-value" data-metric="qualified">—</strong>
-                    <small class="metric-caption">triagens concluídas</small>
-                </article>
-                <article class="metric-card metric-waiting">
-                    <div class="metric-header">
-                        <span class="metric-label">Aguardando humano</span>
-                        <span class="metric-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                        </span>
-                    </div>
-                    <strong class="metric-value" data-metric="waitingHuman">—</strong>
-                    <small class="metric-caption">na fila de atendimento</small>
-                </article>
-                <article class="metric-card metric-active">
-                    <div class="metric-header">
-                        <span class="metric-label">Em atendimento</span>
-                        <span class="metric-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 15a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2zM20 15a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z"/></svg>
-                        </span>
-                    </div>
+                <article class="metric-card">
+                    <div class="metric-header"><span class="metric-icon metric-blue" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2zM20 15a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z"/></svg></span> Em atendimento</div>
                     <strong class="metric-value" data-metric="humanActive">—</strong>
-                    <small class="metric-caption">com atendente ativo</small>
+                    <small>Conversas com atendente</small>
                 </article>
-                <article class="metric-card metric-complaints">
-                    <div class="metric-header">
-                        <span class="metric-label">Reclamações</span>
-                        <span class="metric-icon" aria-hidden="true">
-                            <svg class="icon" viewBox="0 0 24 24"><path d="M10.3 4.2 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/></svg>
-                        </span>
-                    </div>
+                <article class="metric-card">
+                    <div class="metric-header"><span class="metric-icon metric-cyan" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg></span> Qualificadas</div>
+                    <strong class="metric-value" data-metric="qualified">—</strong>
+                    <small>Conversas no status Qualificado</small>
+                </article>
+                <article class="metric-card">
+                    <div class="metric-header"><span class="metric-icon metric-red" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M10.3 4.2 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0zM12 9.5v4M12 17h.01"/></svg></span> Reclamações</div>
                     <strong class="metric-value" data-metric="complaints">—</strong>
-                    <small class="metric-caption">casos identificados</small>
+                    <small>Triagens da categoria Reclamação</small>
                 </article>
             </div>
         </section>
 
         <section id="triages" class="section" aria-labelledby="triages-title">
             <div class="section-heading">
-                <div>
-                    <p class="eyebrow">Acompanhamento</p>
-                    <h2 id="triages-title">Triagens recentes</h2>
-                </div>
-                <span id="result-count" class="result-count">0 resultados</span>
+                <h2 id="triages-title">Conversas</h2>
+                <span id="result-count" class="result-count" aria-live="polite"></span>
             </div>
 
             <div class="panel">
-                <form id="filters" class="filters" aria-label="Filtros de triagem">
+                <div class="list-toolbar">
+                    <div class="quick-filters" role="group" aria-label="Atalhos de status">
+                        <button type="button" data-status="" aria-pressed="true">Todas</button>
+                        <button type="button" data-status="WAITING_HUMAN" aria-pressed="false">Na fila <span data-metric="waitingHuman">—</span></button>
+                        <button type="button" data-status="HUMAN_ACTIVE" aria-pressed="false">Em atendimento</button>
+                    </div>
+                    <label class="search-field">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+                        <span class="sr-only">Buscar conversas</span>
+                        <input type="search" id="conversation-search" placeholder="Buscar nome, telefone ou assunto">
+                    </label>
+                </div>
+                <form id="filters" class="filters" aria-label="Filtros de conversas">
                     <label>
                         <span>Categoria</span>
                         <select name="category">
@@ -154,6 +146,7 @@
                         <span>Status</span>
                         <select name="status">
                             <option value="">Todos</option>
+                            <option value="BOT_ACTIVE">Bot ativo</option>
                             <option value="COLLECTING_INFORMATION">Coletando informações</option>
                             <option value="QUALIFIED">Qualificado</option>
                             <option value="WAITING_HUMAN">Aguardando humano</option>
@@ -173,10 +166,10 @@
                     <button id="clear-filters" class="button button-ghost" type="button">Limpar</button>
                 </form>
 
-                <div id="feedback" class="feedback" role="status" aria-live="polite">Carregando triagens...</div>
+                <div id="feedback" class="feedback" role="status" aria-live="polite">Carregando conversas...</div>
 
                 <div class="table-wrap">
-                    <table>
+                    <table aria-label="Conversas do WhatsApp">
                         <thead>
                         <tr>
                             <th>Cliente</th>
@@ -199,7 +192,6 @@
     <form id="action-form" method="dialog">
         <div class="dialog-header">
             <div>
-                <p class="eyebrow">Atendimento humano</p>
                 <h2 id="dialog-title">Assumir conversa</h2>
             </div>
             <button id="dialog-close" class="icon-button" type="button" aria-label="Fechar">
